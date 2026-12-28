@@ -1,0 +1,40 @@
+# À chaque nouvelle version du dossier itch/, l'envoie sur la page itch.io.
+name: Envoyer sur itch.io
+
+on:
+  push:
+    branches: [main]
+    paths: ["itch/**", ".github/workflows/itch.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: itch
+
+env:
+  # pseudo itch.io / nom de la page : canal
+  ITCH: uj/dodgeball:html5
+
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    env:
+      BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vérifier la clé et le jeu
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then
+            echo "::error::Il manque le secret BUTLER_API_KEY (Settings, Secrets and variables, Actions)."
+            exit 1
+          fi
+          test -s itch/index.html
+      - name: Installer butler, l'outil d'envoi d'itch.io
+        run: |
+          curl -fsSL --retry 3 -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler version
+      - name: Envoyer
+        run: ./butler/butler push itch "$ITCH" --if-changed --userversion-file version.txt
